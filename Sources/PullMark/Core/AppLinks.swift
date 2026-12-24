@@ -13,6 +13,7 @@ enum AppLinks {
     /// highlight. Anchor ids mirror the docs pages' spellings.
     static let supported: Set<String> = [
         "compare",
+        "open",
         "settings",
         "settings/general",
         "settings/general/language",
@@ -110,6 +111,39 @@ enum AppLinks {
             return (file, .refAgainstRef(old: old, new: new))
         }
         return (file, .workingAgainstRef(ref))
+    }
+
+    /// Parses a link to a pull request or an issue on GitHub:
+    ///   pullmark://open?url=https://github.com/<owner>/<repo>/(pull|issues)/<n>
+    /// Any web page can send one, so only a full https github.com address
+    /// counts: none of the short forms ⌘K accepts, no other host, and no
+    /// user or port. What follows the number (/files, ?query, #comment)
+    /// is ignored.
+    static func openTarget(_ url: URL) -> PullRequestRef? {
+        guard url.scheme == "pullmark", url.host == "open", isSupported(url),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let value = components.queryItems?.first(where: { $0.name == "url" })?.value,
+              let target = URLComponents(string: value),
+              target.scheme == "https",
+              ["github.com", "www.github.com"].contains(target.host?.lowercased() ?? ""),
+              target.user == nil, target.password == nil, target.port == nil
+        else { return nil }
+        // The percent-encoded path, so an encoded slash can't add a segment.
+        let parts = target.percentEncodedPath
+            .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count >= 5, parts[0].isEmpty,
+              isName(parts[1]), isName(parts[2]),
+              parts[3] == "pull" || parts[3] == "issues",
+              parts[4].allSatisfy({ $0.isASCII && $0.isNumber }),
+              let number = Int(parts[4]), number > 0
+        else { return nil }
+        return PullRequestRef(owner: parts[1], repo: parts[2], number: number)
+    }
+
+    /// The characters GitHub allows in an owner or repository name.
+    private static func isName(_ s: String) -> Bool {
+        !s.isEmpty && s != "." && s != ".."
+            && s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
     }
 
     static func isSupported(_ url: URL) -> Bool {
