@@ -8,6 +8,12 @@ Versions are dated from 2026.9.3 on: year, month, and which release of that
 month it is (0.45.0 and 0.45.1 were September 2026's first two). Earlier
 releases used 0.x version numbers.
 
+## Unreleased
+
+- Web pages and other apps can now open a pull request or an issue in
+  PullMark with a link: `pullmark://open?url=` followed by its GitHub
+  address.
+
 ## 2026.9.5 - 2026-09-23
 
 - More of PullMark follows the app language. Error messages (an

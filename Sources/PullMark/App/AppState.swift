@@ -660,6 +660,18 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// A link to a pull request or an issue: openIssue tells which it is.
+    /// The same 10-second budget as a compare link, for a cold launch.
+    static func deliverIssueOpen(_ ref: PullRequestRef, retries: Int = 100) {
+        if let instance = keyInstance {
+            Task { await instance.openIssue(ref) }
+        } else if retries > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                deliverIssueOpen(ref, retries: retries - 1)
+            }
+        }
+    }
+
     init() {
         if Self.keyInstance == nil { Self.keyInstance = self }
         OpenURLRouter.shared.onOpen { urls in
@@ -1218,7 +1230,8 @@ final class AppState: ObservableObject {
         // place by now and don't count as "something open".
         guard Self.keyInstance === self,
               UserDefaults.pullmark.bool(forKey: DefaultsKeys.restoreSession),
-              localFiles.isEmpty, prSessions.isEmpty, remoteSessions.isEmpty,
+              localFiles.isEmpty, prSessions.isEmpty, issueSessions.isEmpty,
+              remoteSessions.isEmpty,
               folders.allSatisfy({ isPinned($0.rootURL) }),
               let snapshot = Self.loadSnapshot()
         else { return }

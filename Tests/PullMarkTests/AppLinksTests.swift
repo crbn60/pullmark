@@ -133,6 +133,49 @@ import Testing
         #expect(AppLinks.isSupported(URL(string: "pullmark://compare")!))
     }
 
+    private func open(_ target: String) -> PullRequestRef? {
+        var link = URLComponents(string: "pullmark://open")!
+        link.queryItems = [URLQueryItem(name: "url", value: target)]
+        return AppLinks.openTarget(link.url!)
+    }
+
+    @Test func openTargetParsesPullRequestsAndIssues() {
+        let ref = PullRequestRef(owner: "octo-org", repo: "docs.site", number: 12)
+        #expect(open("https://github.com/octo-org/docs.site/pull/12") == ref)
+        #expect(open("https://github.com/octo-org/docs.site/issues/12") == ref)
+        #expect(open("https://www.github.com/octo-org/docs.site/pull/12/files?w=1#diff") == ref)
+        // As a web page writes it, with encodeURIComponent.
+        #expect(AppLinks.openTarget(URL(string:
+            "pullmark://open?url=https%3A%2F%2Fgithub.com%2Focto-org%2Fdocs.site%2Fpull%2F12")!) == ref)
+    }
+
+    @Test func openTargetRejectsEverythingElse() {
+        for target in [
+            "", "octo/docs#12", "octo/docs/pull/12", "file:///etc/hosts",
+            "http://github.com/octo/docs/pull/12",
+            "https://github.com.evil.test/octo/docs/pull/12",
+            "https://github.com@evil.test/octo/docs/pull/12",
+            "https://user@github.com/octo/docs/pull/12",
+            "https://github.com:8443/octo/docs/pull/12",
+            "https://github.com/octo/docs", "https://github.com/octo/docs/pull/",
+            "https://github.com/octo/docs/pull/0", "https://github.com/octo/docs/pull/12x",
+            "https://github.com/octo/docs/tree/12", "https://github.com/../docs/pull/12",
+            "https://github.com/octo/a%2Fb/pull/12",
+            "https://evil.test/https://github.com/octo/docs/pull/12",
+        ] {
+            #expect(open(target) == nil, "\(target)")
+        }
+        let good = "url=https://github.com/octo/docs/pull/12"
+        #expect(AppLinks.openTarget(URL(string: "pullmark://open")!) == nil)
+        #expect(AppLinks.openTarget(URL(string: "pullmark://open/other?\(good)")!) == nil)
+        #expect(AppLinks.openTarget(URL(string: "pullmark://compare?\(good)")!) == nil)
+        #expect(AppLinks.openTarget(URL(string: "https://open?\(good)")!) == nil)
+    }
+
+    @Test func openIsARegisteredTarget() {
+        #expect(AppLinks.isSupported(URL(string: "pullmark://open?url=x")!))
+    }
+
     @Test func sanitizeHandlesMultipleLinksAndAdjacentText() {
         let md = "[a](pullmark://nope) mid [b](pullmark://settings) end [c](pullmark://also/nope)"
         #expect(AppLinks.sanitize(md) == "a mid [b](pullmark://settings) end c")
